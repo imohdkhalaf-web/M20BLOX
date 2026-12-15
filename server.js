@@ -3,8 +3,15 @@ const express = require("express");
 const http = require("http");
 const { WebSocketServer } = require("ws");
 const crypto = require("crypto");
-
 const app = express();
+app.get("/debug", (req, res) => {
+  const fs = require("fs");
+  res.json({
+    publicExists: fs.existsSync(__dirname + "/public"),
+    indexExists: fs.existsSync(__dirname + "/public/index.html")
+  });
+});
+
 app.use(express.static(__dirname + "/public"));
 
 const server = http.createServer(app);
