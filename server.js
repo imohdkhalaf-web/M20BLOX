@@ -5,9 +5,7 @@ const { WebSocketServer } = require("ws");
 const crypto = require("crypto");
 
 const app = express();
-app.get("/", (req, res) => {
-  res.send("M20BLOX SERVER ONLINE!");
-});
+app.use(express.static(__dirname + "/public"));
 
 const server = http.createServer(app);
 const wss = new WebSocketServer({
