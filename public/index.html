@@ -30,10 +30,20 @@ canvas{display:block;width:100%;max-width:800px;margin:15px auto;background:#8ed
 
 <header>
 <div class="logo">M20BLOX</div>
+  
+<div id="clerkProfile"></div>
+
 <div class="online">● <span id="online">0</span> Online</div>
 </header>
 
-<main id="menu">
+<main id="authScreen">
+<h1>Welcome to M20BLOX</h1>
+<div id="clerkLogin"></div>
+<p id="authStatus">Loading...</p>
+</main>
+
+<main id="menu" class="hidden">
+
 <h1>Discover</h1>
 <input id="username" maxlength="20" placeholder="Username">
 <p id="status">Connecting...</p>
@@ -112,7 +122,15 @@ canvas{display:block;width:100%;max-width:800px;margin:15px auto;background:#8ed
 
 <script src="/socket.io/socket.io.js"></script>
 <script>
-const socket=io();
+
+const socket = io({
+  autoConnect: false,
+  auth: async callback => {
+    const token = await window.Clerk.session?.getToken();
+    callback({ token });
+  }
+});
+
 const $=id=>document.getElementById(id);
 
 let game="",maps={},remote=[],blocks=[];
@@ -447,5 +465,63 @@ alert("Your game has been published!");
 show("menu");
 });
 </script>
+  
+<script
+  defer
+  crossorigin="anonymous"
+  src="https://modest-marten-7027.clerk.accounts.dev/npm/@clerk/ui@1/dist/ui.browser.js"
+  type="text/javascript">
+</script>
+
+<script
+  defer
+  crossorigin="anonymous"
+  data-clerk-publishable-key="pk_test_bW9kZXN0LW1hcnRlbi03MDI3LmNsZXJrLmFjY291bnRzLmRldiQ"
+  src="https://modest-marten-7027.clerk.accounts.dev/npm/@clerk/clerk-js@6/dist/clerk.browser.js"
+  type="text/javascript">
+</script>
 </body>
+<script>
+window.addEventListener("load", async () => {
+  try {
+    await Clerk.load({
+      ui: { ClerkUI: window.__internal_ClerkUICtor }
+    });
+
+    if (Clerk.isSignedIn) {
+      document.getElementById("authScreen")
+        .classList.add("hidden");
+
+      document.getElementById("menu")
+        .classList.remove("hidden");
+
+      Clerk.mountUserButton(
+        document.getElementById("clerkProfile")
+      );
+
+      socket.connect();
+    } else {
+      document.getElementById("authStatus")
+        .textContent = "";
+
+      Clerk.mountSignIn(
+        document.getElementById("clerkLogin")
+      );
+    }
+
+    const previousUser = Clerk.user?.id;
+
+    Clerk.addListener(({ user }) => {
+      if (user?.id !== previousUser) {
+        socket.disconnect();
+        location.reload();
+      }
+    });
+  } catch (error) {
+    document.getElementById("authStatus")
+      .textContent = "Account loading failed.";
+    console.error(error);
+  }
+});
+</script>
 </html>
