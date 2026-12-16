@@ -48,8 +48,18 @@ io.use(async (socket, next) => {
   try {
     const token = socket.handshake.auth?.token;
 
-    if (!token || typeof token !== "string") {
-      return next(new Error("Sign in required"));
+    
+if (!token) {
+  socket.data.isGuest = true;
+  socket.data.guestName =
+    "Guest_" + Math.floor(1000 + Math.random() * 9000);
+  return next();
+}
+
+if (typeof token !== "string") {
+  return next(new Error("Invalid token"));
+}
+
     }
 
     const request = new Request(
@@ -113,7 +123,11 @@ io.on("connection", socket => {
 
     players[socket.id] = {
       id: socket.id,
-      name: String(data.name || "Player").slice(0, 20),
+      
+name: socket.data.isGuest
+  ? socket.data.guestName
+  : String(data.name || "Player").slice(0, 20),
+
       game: data.game,
       x: 40,
       y: 240
@@ -144,6 +158,10 @@ io.on("connection", socket => {
   });
 
   socket.on("publish", data => {
+if (socket.data.isGuest) {
+  return socket.emit("publishDenied");
+}
+
     if (!data || !Array.isArray(data.blocks)) return;
     if (Object.keys(maps).length >= 100) return;
 
