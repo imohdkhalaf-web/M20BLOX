@@ -1,11 +1,41 @@
+
 const express = require("express");
 const http = require("http");
 const { Server } = require("socket.io");
 const path = require("path");
 
+const {
+  clerkMiddleware,
+  clerkClient,
+  getAuth
+} = require("@clerk/express");
+
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
+
+app.use(clerkMiddleware());
+
+app.get("/api/config", (req, res) => {
+  res.json({
+    publishableKey: process.env.CLERK_PUBLISHABLE_KEY
+  });
+});
+
+app.get("/api/account", (req, res) => {
+  const auth = getAuth(req);
+
+  if (!auth.userId) {
+    return res.status(401).json({
+      error: "Sign in required"
+    });
+  }
+
+  res.json({
+    signedIn: true,
+    playerId: auth.userId
+  });
+});
 
 app.use(express.static(path.join(__dirname, "public")));
 
@@ -13,8 +43,50 @@ const players = {};
 const maps = {};
 const games = ["obby", "speed", "tower", "coin"];
 
+// Clerk multiplayer authentication
+io.use(async (socket, next) => {
+  try {
+    const token = socket.handshake.auth?.token;
+
+    if (!token || typeof token !== "string") {
+      return next(new Error("Sign in required"));
+    }
+
+    const request = new Request(
+      "https://m20blox.onrender.com/",
+      {
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
+      }
+    );
+
+    const state = await clerkClient.authenticateRequest(
+      request,
+      {
+        authorizedParties: [
+          "https://m20blox.onrender.com"
+        ]
+      }
+    );
+
+    const auth = state.toAuth();
+
+    if (!auth?.userId) {
+      return next(new Error("Invalid account"));
+    }
+
+    socket.data.userId = auth.userId;
+
+    next();
+  } catch (error) {
+    next(new Error("Authentication failed"));
+  }
+});
+
 function updateCounts() {
   const counts = {};
+
   Object.values(players).forEach(p => {
     counts[p.game] = (counts[p.game] || 0) + 1;
   });
@@ -109,4 +181,5 @@ setInterval(() => {
 
 server.listen(process.env.PORT || 3000, () => {
   console.log("M20BLOX 2.0 ONLINE!");
+  console.log("Clerk authentication enabled");
 });
