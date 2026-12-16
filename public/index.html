@@ -1,595 +1,451 @@
-
 <!DOCTYPE html>
-<html lang="en">
+<html>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>M20BLOX Online</title>
+<title>M20BLOX 2.0</title>
 <style>
 *{box-sizing:border-box}
-body{
-margin:0;
-background:#101116;
-color:white;
-font-family:Arial,sans-serif;
-}
-header{
-background:#202127;
-padding:15px;
-display:flex;
-justify-content:space-between;
-align-items:center;
-}
-.logo{font-size:25px;font-weight:900}
-button{
-border:0;
-border-radius:8px;
-padding:13px;
-background:#2878ff;
-color:white;
-font-size:16px;
-font-weight:bold;
-touch-action:manipulation;
-}
-#menu{
-text-align:center;
-padding:20px;
-max-width:800px;
-margin:auto;
-}
-.field{
-background:#292a30;
-border:2px solid #2878ff;
-padding:16px;
-border-radius:10px;
-margin:10px 0;
-min-height:55px;
-overflow-wrap:anywhere;
-}
-#keyboard{
-background:#25262b;
-border-radius:14px;
-padding:8px;
-margin:15px 0;
-}
-.keyrow{
-display:flex;
-justify-content:center;
-gap:4px;
-margin-bottom:7px;
-}
-.key{
-flex:1;
-min-width:0;
-padding:0;
-height:48px;
-background:#55565d;
-font-size:20px;
-border-radius:5px;
-}
-.special{background:#393a40}
-.space{flex:5}
-.join{
-width:100%;
-background:#2878ff;
-padding:18px;
-}
-#status{
-font-size:13px;
-color:#aaa;
-}
-canvas{
-display:block;
-width:100%;
-height:48vh;
-background:#87ceeb;
-}
-.controls{
-display:flex;
-justify-content:space-between;
-padding:12px;
-}
-.controls button{
-width:75px;
-height:65px;
-font-size:26px;
-touch-action:none;
-}
-#chat{
-height:100px;
-overflow:auto;
-background:#202127;
-padding:12px;
-}
-#players{padding:12px}
-select{
-background:#303138;
-color:white;
-padding:12px;
-border:0;
-border-radius:8px;
-}
+body{margin:0;background:#101116;color:white;font-family:Arial,sans-serif}
+header{display:flex;justify-content:space-between;align-items:center;background:#20222a;padding:20px}
+.logo{font-size:30px;font-weight:1000;letter-spacing:-2px}
+.online{color:#43e58a;font-weight:bold}
+main{padding:20px}
+button,input{background:#292c35;color:white;border:1px solid #444;border-radius:10px;padding:15px;font:inherit}
+button{font-weight:bold;cursor:pointer;touch-action:none}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+.game{background:#20222a;border-radius:14px;overflow:hidden;cursor:pointer}
+.cover{height:150px;display:grid;place-items:center;font-size:65px}
+.info{padding:15px}
 small{color:#aaa}
-[hidden]{display:none!important}
+.studio{width:100%;background:#245be5;margin-top:20px;padding:25px;font-size:22px}
+canvas{display:block;width:100%;max-width:800px;margin:15px auto;background:#8ed5ff;touch-action:none}
+.controls{display:flex;justify-content:center;gap:15px}
+.controls button{width:85px;height:75px;font-size:28px;user-select:none}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.hidden{display:none!important}
 </style>
 </head>
 <body>
 
 <header>
-<div class="logo">◈ M20BLOX</div>
-<span id="status">OFFLINE</span>
+<div class="logo">M20BLOX</div>
+<div class="online">● <span id="online">0</span> Online</div>
 </header>
 
-<div id="menu">
-<h1>M20BLOX ONLINE</h1>
-<p>Imagine. Create. Play.</p>
+<main id="menu">
+<h1>Discover</h1>
+<input id="username" maxlength="20" placeholder="Username">
+<p id="status">Connecting...</p>
 
-<small>Choose a game nickname, not your real name.</small>
-<div class="field" id="nickname"></div>
+<div class="grid">
 
-<div id="keyboard"></div>
-
-<p>Avatar Color</p>
-<input type="color" id="color" value="#2878ff">
-
-<h3>🌐 Classic Obby</h3>
-<p>Multiplayer Server</p>
-<small>m20blox.onrender.com</small>
-<br><br>
-
-<button class="join" id="join" onclick="join()">
-JOIN ONLINE
-</button>
+<div class="game" onclick="join('obby')">
+<div class="cover" style="background:#7548ce">🌈</div>
+<div class="info">
+<b>Rainbow Obby</b><br>
+<small id="count-obby">0 playing</small>
+</div>
 </div>
 
-<div id="world" hidden>
+<div class="game" onclick="join('speed')">
+<div class="cover" style="background:#2169d8">⚡</div>
+<div class="info">
+<b>Speed Run</b><br>
+<small id="count-speed">0 playing</small>
+</div>
+</div>
 
-<header>
-<span id="count">0 Players</span>
-<button onclick="fullscreen()">⛶</button>
-<button onclick="leave()">Leave</button>
-</header>
+<div class="game" onclick="join('tower')">
+<div class="cover" style="background:#b95335">🏰</div>
+<div class="info">
+<b>Tower Escape</b><br>
+<small id="count-tower">0 playing</small>
+</div>
+</div>
 
-<canvas id="game" width="900" height="440"></canvas>
+<div class="game" onclick="join('coin')">
+<div class="cover" style="background:#b78a19">🪙</div>
+<div class="info">
+<b>Coin Simulator</b><br>
+<small id="count-coin">0 playing</small>
+</div>
+</div>
 
+</div>
+
+<button class="studio" onclick="openStudio()">
+🛠 M20BLOX Studio
+</button>
+
+<h2>Community Games</h2>
+<div class="grid" id="community"></div>
+</main>
+
+<main id="play" class="hidden">
+<button onclick="leave()">← Leave</button>
+<h2 id="gameTitle"></h2>
+<p id="score"></p>
+<canvas id="world" width="800" height="500"></canvas>
 <div class="controls">
-<div>
 <button id="left">◀</button>
+<button id="jump">▲</button>
 <button id="right">▶</button>
 </div>
-<button id="jump">↑</button>
-</div>
+</main>
 
-<div style="padding:10px">
-<select id="phrase">
-<option>Hello!</option>
-<option>Nice jump!</option>
-<option>Good game!</option>
-<option>Follow me!</option>
-</select>
-<button onclick="chat()">Send</button>
+<main id="editor" class="hidden">
+<button onclick="leave()">← Exit Studio</button>
+<h1>M20BLOX Studio</h1>
+<input id="mapName" placeholder="Game name" maxlength="30">
+<div class="toolbar">
+<button onclick="erase=false">Place</button>
+<button onclick="erase=true">Erase</button>
+<button onclick="blocks=[];drawEditor()">Clear</button>
+<button onclick="saveMap()">Save</button>
+<button onclick="join('test')">Test</button>
+<button onclick="publishMap()">Publish</button>
 </div>
+<canvas id="studioCanvas" width="800" height="500"></canvas>
+<p>Tap the grid to build your game.</p>
+</main>
 
-<div id="chat"></div>
-<div id="players"></div>
-</div>
-
+<script src="/socket.io/socket.io.js"></script>
 <script>
-
+const socket=io();
 const $=id=>document.getElementById(id);
 
-const SERVER="wss://m20blox.onrender.com";
+let game="",maps={},remote=[],blocks=[];
+let erase=false,platforms=[],coins=[],score=0;
+let x=40,y=240,vy=0,grounded=false;
+let keys={},lastSend=0;
 
-let nickname="";
-let shift=true;
-let symbols=false;
-
-try{
-nickname=localStorage.getItem("m20name")||"";
-$("color").value=
-localStorage.getItem("m20color")||"#2878ff";
-}catch(e){}
-
-function showName(){
-$("nickname").textContent=
-(nickname||"Enter nickname")+"▏";
-}
-
-function typeKey(k){
-if(k==="⌫"){
-nickname=nickname.slice(0,-1);
-}else if(k==="⇧"){
-shift=!shift;
-}else if(k==="123"||k==="ABC"){
-symbols=!symbols;
-}else if(k==="Clear"){
-nickname="";
-}else if(k==="Done"){
-$("keyboard").hidden=true;
-}else{
-if(nickname.length<18){
-nickname+=k==="space"?" ":k;
-}
-shift=false;
-}
-
-showName();
-renderKeyboard();
-}
-
-function renderKeyboard(){
-const board=$("keyboard");
-board.replaceChildren();
-
-const rows=symbols?
-[
-"1234567890".split(""),
-"@#$%&-+()".split(""),
-["⇧",...":;!?_./".split(""),"⌫"]
-]:
-[
-"qwertyuiop".split(""),
-"asdfghjkl".split(""),
-["⇧",..."zxcvbnm".split(""),"⌫"]
-];
-
-rows.push([
-symbols?"ABC":"123",
-"Clear","space","Done"
-]);
-
-for(const letters of rows){
-const row=document.createElement("div");
-row.className="keyrow";
-
-for(let k of letters){
-const b=document.createElement("button");
-b.className="key";
-
-if(k==="space")b.classList.add("space");
-
-if(k.length>1||k==="⇧"||k==="⌫"){
-b.classList.add("special");
-}
-
-if(shift&&k.length===1){
-k=k.toUpperCase();
-}
-
-b.textContent=k;
-b.onclick=()=>typeKey(k);
-row.appendChild(b);
-}
-
-board.appendChild(row);
-}
-}
-
-$("nickname").onclick=()=>{
-$("keyboard").hidden=false;
+const names={
+obby:"Rainbow Obby",
+speed:"Speed Run",
+tower:"Tower Escape",
+coin:"Coin Simulator"
 };
 
-showName();
-renderKeyboard();
+$("username").value=
+localStorage.getItem("m20name")||"Player";
 
-const canvas=$("game");
-const ctx=canvas.getContext("2d");
+$("username").oninput=()=>{
+localStorage.setItem("m20name",$("username").value);
+};
 
-let socket;
-let myId;
-let online=false;
-let players=[];
-let x=50,y=300,vy=0;
-let grounded=false;
-let checkpoint=50;
-let keys={};
-
-const platforms=[
-[0,370,220],
-[280,330,140],
-[480,290,140],
-[680,340,170],
-[920,280,150],
-[1140,330,180],
-[1390,270,150],
-[1610,320,180],
-[1860,260,170],
-[2100,340,300]
-];
-
-function send(data){
-if(socket&&socket.readyState===1){
-socket.send(JSON.stringify(data));
+socket.on("connect",()=>{
+$("status").textContent="Connected to M20BLOX";
+if(game&&game!=="test"){
+socket.emit("joinGame",{game,name:$("username").value});
 }
+});
+
+socket.on("disconnect",()=>{
+$("status").textContent="Reconnecting...";
+$("online").textContent="—";
+remote=[];
+});
+
+socket.on("counts",data=>{
+$("online").textContent=data.total;
+Object.keys(names).forEach(g=>{
+$("count-"+g).textContent=
+(data.games[g]||0)+" playing";
+});
+});
+
+socket.on("players",data=>remote=data);
+
+socket.on("maps",data=>{
+maps=data;
+$("community").replaceChildren();
+Object.entries(maps).forEach(([id,map])=>{
+const card=document.createElement("button");
+card.textContent="🎮 "+map.name;
+card.onclick=()=>join(id);
+$("community").appendChild(card);
+});
+});
+
+function show(page){
+["menu","play","editor"].forEach(id=>{
+$(id).classList.toggle("hidden",id!==page);
+});
 }
 
-function join(){
-
-if(socket&&socket.readyState<2)return;
-
-nickname=nickname
-.replace(/[^a-zA-Z0-9_]/g,"")
-.slice(0,18)||"Player";
-
-try{
-localStorage.setItem("m20name",nickname);
-localStorage.setItem("m20color",$("color").value);
-}catch(e){}
-
-$("status").textContent="CONNECTING...";
-$("join").disabled=true;
-
-try{
-socket=new WebSocket(SERVER);
-}catch(e){
-$("status").textContent="INVALID SERVER";
-$("join").disabled=false;
+function join(id){
+if(!socket.connected&&id!=="test"){
+alert("Server is reconnecting.");
 return;
 }
 
-socket.onopen=()=>{
-online=true;
-x=50;
-y=300;
-vy=0;
-checkpoint=50;
-grounded=false;
+game=id;
+x=40;y=240;vy=0;score=0;
+remote=[];keys={};coins=[];
 
-send({
-type:"join",
-name:nickname,
-color:$("color").value
+platforms=[{x:0,y:440,w:800,h:60}];
+
+if(id==="obby"){
+platforms.push(
+{x:130,y:365,w:100,h:20},
+{x:280,y:290,w:100,h:20},
+{x:430,y:215,w:100,h:20},
+{x:580,y:140,w:100,h:20}
+);
+}else if(id==="speed"){
+for(let i=0;i<6;i++){
+platforms.push({
+x:100+i*110,y:350-(i%2)*75,w:70,h:20
 });
-
-$("menu").hidden=true;
-$("world").hidden=false;
-$("status").textContent="ONLINE";
-$("status").style.color="#39ef80";
-};
-
-socket.onmessage=e=>{
-try{
-const m=JSON.parse(e.data);
-
-if(m.type==="id"){
-myId=m.id;
+}
+}else if(id==="tower"){
+for(let i=0;i<5;i++){
+platforms.push({
+x:80+i*120,y:370-i*70,w:120,h:20
+});
+}
+}else if(id==="coin"){
+for(let i=0;i<12;i++){
+coins.push({x:35+i*65,y:405});
+}
+}else{
+const custom=id==="test"?blocks:maps[id].blocks;
+custom.forEach(b=>{
+platforms.push({x:b.x,y:b.y,w:40,h:40});
+});
 }
 
-if(m.type==="state"&&Array.isArray(m.players)){
-players=m.players;
-$("count").textContent=
-players.length+" Players";
+$("gameTitle").textContent=
+names[id]||maps[id]?.name||"Studio Test";
 
-$("players").textContent=
-"Players: "+players.map(p=>p.name).join(" • ");
+if(id!=="test"){
+socket.emit("joinGame",{
+game:id,name:$("username").value
+});
 }
 
-if(m.type==="chat"){
-const allowed=[
-"Hello!",
-"Nice jump!",
-"Good game!",
-"Follow me!"
-];
-
-if(!allowed.includes(m.text))return;
-
-const line=document.createElement("div");
-line.textContent=m.name+": "+m.text;
-$("chat").appendChild(line);
-
-while($("chat").children.length>30){
-$("chat").firstChild.remove();
-}
-
-$("chat").scrollTop=$("chat").scrollHeight;
-}
-}catch(e){}
-};
-
-let failed=false;
-
-socket.onerror=()=>{
-failed=true;
-$("status").textContent="CONNECTION FAILED";
-$("status").style.color="#ff5555";
-};
-
-socket.onclose=()=>{
-online=false;
-players=[];
-keys={};
-$("world").hidden=true;
-$("menu").hidden=false;
-$("join").disabled=false;
-$("status").textContent=
-failed?"CONNECTION FAILED":"DISCONNECTED";
-$("status").style.color="#aaa";
-};
-
+show("play");
 }
 
 function leave(){
-if(socket)socket.close();
+socket.emit("leaveGame");
+const wasTest=game==="test";
+game="";remote=[];keys={};
+show(wasTest?"editor":"menu");
 }
 
-function chat(){
-send({
-type:"chat",
-text:$("phrase").value
-});
-}
-
-function fullscreen(){
-if(document.fullscreenElement){
-document.exitFullscreen();
-}else if(document.documentElement.requestFullscreen){
-document.documentElement.requestFullscreen()
-.catch(()=>{});
-}
-}
-
-for(const key of ["left","right","jump"]){
-const b=$(key);
-
-b.onpointerdown=e=>{
+function bindButton(id,key){
+const el=$(id);
+el.onpointerdown=e=>{
 e.preventDefault();
-b.setPointerCapture(e.pointerId);
+el.setPointerCapture(e.pointerId);
 keys[key]=true;
 };
-
-b.onpointerup=
-b.onpointercancel=
-b.onlostpointercapture=()=>{
+el.onpointerup=
+el.onpointercancel=
+el.onlostpointercapture=()=>{
 keys[key]=false;
 };
 }
 
-const keyboard={
-ArrowLeft:"left",
-ArrowRight:"right",
-ArrowUp:"jump",
-a:"left",
-d:"right",
-w:"jump",
-" ":"jump"
+bindButton("left","left");
+bindButton("right","right");
+bindButton("jump","jump");
+
+const keyMap={
+ArrowLeft:"left",a:"left",
+ArrowRight:"right",d:"right",
+ArrowUp:"jump",w:"jump"," ":"jump"
 };
 
 window.addEventListener("keydown",e=>{
-if(!online)return;
-if(keyboard[e.key]){
+if(game&&keyMap[e.key]){
 e.preventDefault();
-keys[keyboard[e.key]]=true;
+keys[keyMap[e.key]]=true;
 }
 });
 
 window.addEventListener("keyup",e=>{
-if(keyboard[e.key]){
-keys[keyboard[e.key]]=false;
-}
+if(keyMap[e.key])keys[keyMap[e.key]]=false;
 });
 
-window.onblur=()=>keys={};
+window.addEventListener("blur",()=>keys={});
 
-function avatar(px,py,color,name,cam){
-px-=cam;
+const ctx=$("world").getContext("2d");
 
-ctx.fillStyle="#f6c994";
-ctx.fillRect(px+5,py-19,20,19);
-
+function drawPlayer(px,py,name,color){
 ctx.fillStyle=color;
-ctx.fillRect(px,py,30,20);
-
-ctx.fillStyle="#25252b";
-ctx.fillRect(px,py+20,13,10);
-ctx.fillRect(px+17,py+20,13,10);
-
+ctx.fillRect(px+4,py,20,18);
+ctx.fillRect(px,py+19,28,23);
+ctx.fillRect(px,py+43,12,12);
+ctx.fillRect(px+16,py+43,12,12);
 ctx.fillStyle="#111";
-ctx.fillRect(px+10,py-13,3,3);
-ctx.fillRect(px+18,py-13,3,3);
-
-ctx.font="bold 13px Arial";
+ctx.font="13px Arial";
 ctx.textAlign="center";
-ctx.fillText(name,px+15,py-27);
+ctx.fillText(name,px+14,py-8);
 }
 
-function update(){
-if(!online)return;
+function frame(time){
+requestAnimationFrame(frame);
+if(!game)return;
 
-if(keys.left)x-=5;
-if(keys.right)x+=5;
-
-x=Math.max(0,Math.min(2370,x));
+const speed=game==="speed"?7:4;
+if(keys.left)x-=speed;
+if(keys.right)x+=speed;
 
 if(keys.jump&&grounded){
-vy=-13;
+vy=-15;
 grounded=false;
 }
 
-let old=y;
+const oldY=y;
 vy+=0.55;
 y+=vy;
 grounded=false;
 
-for(const [a,b,w] of platforms){
-if(x+30>a&&x<a+w&&
-old+30<=b+0.1&&y+30>=b&&vy>=0){
-
-y=b-30;
+platforms.forEach(p=>{
+if(x+28>p.x&&x<p.x+p.w&&
+oldY+55<=p.y&&y+55>=p.y&&vy>=0){
+y=p.y-55;
 vy=0;
 grounded=true;
+}
+});
 
-if(a>=920)checkpoint=a+15;
-}
-}
+x=Math.max(0,Math.min(772,x));
 
 if(y>500){
-x=checkpoint;
-y=100;
-vy=0;
+x=40;y=240;vy=0;
+}
+
+coins=coins.filter(c=>{
+if(Math.abs(x+14-c.x)<28&&
+Math.abs(y+30-c.y)<35){
+score++;
+return false;
+}
+return true;
+});
+
+ctx.fillStyle="#8ed5ff";
+ctx.fillRect(0,0,800,500);
+
+platforms.forEach((p,i)=>{
+ctx.fillStyle=i===0?"#409c46":
+`hsl(${i*60},75%,50%)`;
+ctx.fillRect(p.x,p.y,p.w,p.h);
+});
+
+coins.forEach(c=>{
+ctx.fillStyle="#ffcf21";
+ctx.beginPath();
+ctx.arc(c.x,c.y,12,0,Math.PI*2);
+ctx.fill();
+});
+
+remote.forEach(p=>{
+if(p.id!==socket.id){
+drawPlayer(p.x,p.y,p.name,"#ee5555");
+}
+});
+
+drawPlayer(x,y,$("username").value,"#2255dd");
+
+$("score").textContent=game==="coin"?
+"🪙 Coins: "+score:
+"Multiplayer • "+remote.length+" playing";
+
+if(game!=="test"&&time-lastSend>50){
+socket.emit("move",{x,y});
+lastSend=time;
 }
 }
 
-function draw(){
-let cam=Math.max(0,Math.min(1500,x-300));
+requestAnimationFrame(frame);
 
-let sky=ctx.createLinearGradient(0,0,0,440);
-sky.addColorStop(0,"#56aaff");
-sky.addColorStop(1,"#d6f5ff");
+const sc=$("studioCanvas");
+const st=sc.getContext("2d");
 
-ctx.fillStyle=sky;
-ctx.fillRect(0,0,900,440);
+function openStudio(){
+try{
+blocks=JSON.parse(
+localStorage.getItem("m20map")||"[]"
+);
+}catch{blocks=[];}
 
-ctx.fillStyle="#ff4545";
-ctx.fillRect(0,415,900,25);
+$("mapName").value=
+localStorage.getItem("m20mapName")||"";
 
-for(const [a,b,w] of platforms){
-ctx.fillStyle="#555b66";
-ctx.fillRect(a-cam,b,w,24);
-
-ctx.fillStyle="#36d66b";
-ctx.fillRect(a-cam,b,w,8);
+show("editor");
+drawEditor();
 }
 
-for(const p of players){
-if(p.id!==myId){
-avatar(p.x,p.y,p.color,p.name,cam);
-}
-}
+function drawEditor(){
+st.fillStyle="#242832";
+st.fillRect(0,0,800,500);
+st.strokeStyle="#444955";
 
-avatar(x,y,$("color").value,nickname,cam);
-
-if(x>2250){
-ctx.fillStyle="#111";
-ctx.font="bold 30px Arial";
-ctx.textAlign="center";
-ctx.fillText("OBBY COMPLETE!",450,65);
-}
+for(let x=0;x<800;x+=40){
+st.beginPath();
+st.moveTo(x,0);
+st.lineTo(x,500);
+st.stroke();
 }
 
-let previous=0,acc=0;
-
-function loop(t){
-acc+=Math.min(50,t-previous||16);
-previous=t;
-
-while(acc>=16.67){
-update();
-acc-=16.67;
+for(let y=0;y<500;y+=40){
+st.beginPath();
+st.moveTo(0,y);
+st.lineTo(800,y);
+st.stroke();
 }
 
-draw();
-requestAnimationFrame(loop);
+blocks.forEach(b=>{
+st.fillStyle="#56a2ff";
+st.fillRect(b.x,b.y,39,39);
+});
 }
 
-requestAnimationFrame(loop);
+sc.onpointerdown=e=>{
+const r=sc.getBoundingClientRect();
+const x=Math.floor(
+(e.clientX-r.left)*800/r.width/40
+)*40;
+const y=Math.floor(
+(e.clientY-r.top)*500/r.height/40
+)*40;
 
-setInterval(()=>{
-if(online){
-send({type:"move",x,y});
+blocks=blocks.filter(b=>b.x!==x||b.y!==y);
+
+if(!erase&&blocks.length<200){
+blocks.push({x,y});
 }
-},50);
 
+drawEditor();
+};
+
+function saveMap(){
+localStorage.setItem("m20map",JSON.stringify(blocks));
+localStorage.setItem("m20mapName",$("mapName").value);
+alert("Map saved on this device!");
+}
+
+function publishMap(){
+if(!socket.connected){
+alert("Server is offline.");
+return;
+}
+
+socket.emit("publish",{
+name:$("mapName").value||"My Game",
+blocks
+});
+}
+
+socket.on("published",()=>{
+alert("Your game has been published!");
+show("menu");
+});
 </script>
 </body>
 </html>
