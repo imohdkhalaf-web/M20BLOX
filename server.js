@@ -1,13 +1,112 @@
+const express = require("express");
+const http = require("http");
+const { Server } = require("socket.io");
+const path = require("path");
 
-{
-  "name": "m20blox",
-  "version": "2.0.0",
-  "main": "server.js",
-  "scripts": {
-    "start": "node server.js"
-  },
-  "dependencies": {
-    "express": "^4.21.2",
-    "socket.io": "^4.8.1"
-  }
+const app = express();
+const server = http.createServer(app);
+const io = new Server(server);
+
+app.use(express.static(path.join(__dirname, "public")));
+
+const players = {};
+const maps = {};
+const games = ["obby", "speed", "tower", "coin"];
+
+function updateCounts() {
+  const counts = {};
+  Object.values(players).forEach(p => {
+    counts[p.game] = (counts[p.game] || 0) + 1;
+  });
+
+  io.emit("counts", {
+    total: io.sockets.sockets.size,
+    games: counts
+  });
 }
+
+io.on("connection", socket => {
+  updateCounts();
+  socket.emit("maps", maps);
+
+  socket.on("joinGame", data => {
+    if (!data || typeof data.game !== "string") return;
+
+    if (!games.includes(data.game) &&
+        !Object.hasOwn(maps, data.game)) return;
+
+    if (players[socket.id]) {
+      socket.leave(players[socket.id].game);
+    }
+
+    players[socket.id] = {
+      id: socket.id,
+      name: String(data.name || "Player").slice(0, 20),
+      game: data.game,
+      x: 40,
+      y: 240
+    };
+
+    socket.join(data.game);
+    updateCounts();
+  });
+
+  socket.on("move", data => {
+    const p = players[socket.id];
+
+    if (!p || !data) return;
+    if (!Number.isFinite(data.x) ||
+        !Number.isFinite(data.y)) return;
+
+    p.x = Math.max(0, Math.min(780, data.x));
+    p.y = Math.max(0, Math.min(480, data.y));
+  });
+
+  socket.on("leaveGame", () => {
+    if (players[socket.id]) {
+      socket.leave(players[socket.id].game);
+      delete players[socket.id];
+    }
+
+    updateCounts();
+  });
+
+  socket.on("publish", data => {
+    if (!data || !Array.isArray(data.blocks)) return;
+    if (Object.keys(maps).length >= 100) return;
+
+    const id = "custom_" + Date.now() + "_" +
+      Math.random().toString(36).slice(2, 8);
+
+    maps[id] = {
+      name: String(data.name || "My Game").slice(0, 30),
+      blocks: data.blocks.slice(0, 200)
+        .filter(b => b && Number.isFinite(b.x)
+          && Number.isFinite(b.y))
+        .map(b => ({
+          x: Math.max(0, Math.min(780, b.x)),
+          y: Math.max(0, Math.min(480, b.y))
+        }))
+    };
+
+    io.emit("maps", maps);
+    socket.emit("published", id);
+  });
+
+  socket.on("disconnect", () => {
+    delete players[socket.id];
+    updateCounts();
+  });
+});
+
+setInterval(() => {
+  for (const game of [...games, ...Object.keys(maps)]) {
+    io.to(game).emit("players",
+      Object.values(players).filter(p => p.game === game)
+    );
+  }
+}, 50);
+
+server.listen(process.env.PORT || 3000, () => {
+  console.log("M20BLOX 2.0 ONLINE!");
+});
