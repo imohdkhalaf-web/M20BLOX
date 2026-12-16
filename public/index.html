@@ -30,8 +30,11 @@ canvas{display:block;width:100%;max-width:800px;margin:15px auto;background:#8ed
 
 <header>
 <div class="logo">M20BLOX</div>
-  
 <div id="clerkProfile"></div>
+  
+<button onclick="playAsGuest()">
+Play as Guest
+</button>
 
 <div class="online">● <span id="online">0</span> Online</div>
 </header>
@@ -481,6 +484,22 @@ show("menu");
   type="text/javascript">
 </script>
 </body>
+  
+<script>
+function playAsGuest() {
+  document.getElementById("username").value =
+    "Guest_" + Math.floor(1000 + Math.random() * 9000);
+
+  document.getElementById("authScreen")
+    .classList.add("hidden");
+
+  document.getElementById("menu")
+    .classList.remove("hidden");
+
+  socket.connect();
+}
+</script>
+
 <script>
 window.addEventListener("load", async () => {
   try {
