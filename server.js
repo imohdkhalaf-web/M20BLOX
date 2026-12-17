@@ -1,203 +1,216 @@
 
-const express = require("express");
-const http = require("http");
-const { Server } = require("socket.io");
-const path = require("path");
+'use strict';
 
-const {
-  clerkMiddleware,
-  clerkClient,
-  getAuth
-} = require("@clerk/express");
+const express = require('express');
+const http = require('http');
+const { WebSocketServer } = require('ws');
+const crypto = require('crypto');
+const path = require('path');
 
 const app = express();
+app.use(express.static(path.join(__dirname, 'public')));
+
 const server = http.createServer(app);
-const io = new Server(server);
+const wss = new WebSocketServer({
+  noServer: true,
+  maxPayload: 2048
+});
 
-app.use(clerkMiddleware());
+const players = new Map();
 
-app.get("/api/config", (req, res) => {
+const phrases = new Set([
+  'Hello!',
+  'Nice jump!',
+  'Good game!',
+  'Follow me!'
+]);
+
+const clamp = (v, a, b) =>
+  Math.max(a, Math.min(b, v));
+
+const json = (socket, data) => {
+  if (socket.readyState === 1 &&
+      socket.bufferedAmount < 65536) {
+    socket.send(JSON.stringify(data));
+  }
+};
+
+app.get('/health', (req, res) => {
   res.json({
-    publishableKey: process.env.CLERK_PUBLISHABLE_KEY
+    ok: true,
+    players: players.size,
+    version: '3D'
   });
 });
 
-app.get("/api/account", (req, res) => {
-  const auth = getAuth(req);
+server.on('upgrade', (req, socket, head) => {
+  const pathname = new URL(
+    req.url,
+    'http://localhost'
+  ).pathname;
 
-  if (!auth.userId) {
-    return res.status(401).json({
-      error: "Sign in required"
-    });
+  if (pathname !== '/3d' && pathname !== '/') {
+    socket.destroy();
+    return;
   }
 
-  res.json({
-    signedIn: true,
-    playerId: auth.userId
+  wss.handleUpgrade(req, socket, head, ws => {
+    wss.emit('connection', ws, pathname);
   });
 });
 
-app.use(express.static(path.join(__dirname, "public")));
-
-const players = {};
-const maps = {};
-const games = ["obby", "speed", "tower", "coin"];
-
-// Clerk multiplayer authentication
-io.use(async (socket, next) => {
-  try {
-    const token = socket.handshake.auth?.token;
-
-    
-if (!token) {
-  socket.data.isGuest = true;
-  socket.data.guestName =
-    "Guest_" + Math.floor(1000 + Math.random() * 9000);
-  return next();
+function sameRoom(a, b) {
+  return a.mode === b.mode &&
+         a.course === b.course;
 }
 
-if (typeof token !== "string") {
-  return next(new Error("Invalid token"));
-}
+wss.on('connection', (ws, pathname) => {
+  const id = crypto.randomUUID();
 
+  let p = null;
+  let lastChat = 0;
+  let lastMove = 0;
+
+  ws.isAlive = true;
+
+  ws.on('pong', () => {
+    ws.isAlive = true;
+  });
+
+  ws.on('error', () => {});
+
+  json(ws, { type: 'id', id });
+
+  ws.on('message', raw => {
+    let m;
+
+    try {
+      m = JSON.parse(raw);
+    } catch {
+      return;
     }
 
-    const request = new Request(
-      "https://m20blox.onrender.com/",
-      {
-        headers: {
-          Authorization: `Bearer ${token}`
+    if (!m || typeof m !== 'object') return;
+
+    if (m.type === 'join' && !p) {
+      const mode =
+        pathname === '/3d' ? '3d' : 'legacy';
+
+      const course =
+        mode === '3d' && Number.isInteger(m.course)
+          ? clamp(m.course, 0, 3)
+          : 0;
+
+      p = {
+        id,
+        mode,
+        course,
+        name: String(m.name || 'Player')
+          .replace(/[^a-zA-Z0-9_]/g, '')
+          .slice(0, 18) || 'Player',
+
+        color: /^#[0-9a-f]{6}$/i.test(m.color)
+          ? m.color
+          : '#f8404f',
+
+        x: mode === '3d' ? 0 : 50,
+        y: mode === '3d' ? 0 : 300,
+        z: 0,
+        dir: 0
+      };
+
+      players.set(id, { ws, p });
+
+    } else if (
+      p &&
+      m.type === 'move' &&
+      Number.isFinite(m.x) &&
+      Number.isFinite(m.y)
+    ) {
+      const now = Date.now();
+
+      if (now - lastMove < 25) return;
+
+      lastMove = now;
+
+      if (p.mode === '3d') {
+        if (!Number.isFinite(m.z)) return;
+
+        p.x = clamp(m.x, -160, 160);
+        p.y = clamp(m.y, -20, 40);
+        p.z = clamp(m.z, -240, 30);
+
+        p.dir = Number.isFinite(m.dir)
+          ? m.dir % (Math.PI * 2)
+          : 0;
+
+      } else {
+        p.x = clamp(m.x, 0, 2400);
+        p.y = clamp(m.y, -200, 700);
+      }
+
+    } else if (
+      p &&
+      m.type === 'chat' &&
+      phrases.has(m.text) &&
+      Date.now() - lastChat > 1000
+    ) {
+      lastChat = Date.now();
+
+      for (const { ws: client, p: peer }
+        of players.values()) {
+
+        if (sameRoom(p, peer)) {
+          json(client, {
+            type: 'chat',
+            name: p.name,
+            text: m.text
+          });
         }
       }
-    );
-
-    const state = await clerkClient.authenticateRequest(
-      request,
-      {
-        authorizedParties: [
-          "https://m20blox.onrender.com"
-        ]
-      }
-    );
-
-    const auth = state.toAuth();
-
-    if (!auth?.userId) {
-      return next(new Error("Invalid account"));
     }
-
-    socket.data.userId = auth.userId;
-
-    next();
-  } catch (error) {
-    next(new Error("Authentication failed"));
-  }
-});
-
-function updateCounts() {
-  const counts = {};
-
-  Object.values(players).forEach(p => {
-    counts[p.game] = (counts[p.game] || 0) + 1;
   });
 
-  io.emit("counts", {
-    total: io.sockets.sockets.size,
-    games: counts
-  });
-}
-
-io.on("connection", socket => {
-  updateCounts();
-  socket.emit("maps", maps);
-
-  socket.on("joinGame", data => {
-    if (!data || typeof data.game !== "string") return;
-
-    if (!games.includes(data.game) &&
-        !Object.hasOwn(maps, data.game)) return;
-
-    if (players[socket.id]) {
-      socket.leave(players[socket.id].game);
-    }
-
-    players[socket.id] = {
-      id: socket.id,
-      
-name: socket.data.isGuest
-  ? socket.data.guestName
-  : String(data.name || "Player").slice(0, 20),
-
-      game: data.game,
-      x: 40,
-      y: 240
-    };
-
-    socket.join(data.game);
-    updateCounts();
-  });
-
-  socket.on("move", data => {
-    const p = players[socket.id];
-
-    if (!p || !data) return;
-    if (!Number.isFinite(data.x) ||
-        !Number.isFinite(data.y)) return;
-
-    p.x = Math.max(0, Math.min(780, data.x));
-    p.y = Math.max(0, Math.min(480, data.y));
-  });
-
-  socket.on("leaveGame", () => {
-    if (players[socket.id]) {
-      socket.leave(players[socket.id].game);
-      delete players[socket.id];
-    }
-
-    updateCounts();
-  });
-
-  socket.on("publish", data => {
-if (socket.data.isGuest) {
-  return socket.emit("publishDenied");
-}
-
-    if (!data || !Array.isArray(data.blocks)) return;
-    if (Object.keys(maps).length >= 100) return;
-
-    const id = "custom_" + Date.now() + "_" +
-      Math.random().toString(36).slice(2, 8);
-
-    maps[id] = {
-      name: String(data.name || "My Game").slice(0, 30),
-      blocks: data.blocks.slice(0, 200)
-        .filter(b => b && Number.isFinite(b.x)
-          && Number.isFinite(b.y))
-        .map(b => ({
-          x: Math.max(0, Math.min(780, b.x)),
-          y: Math.max(0, Math.min(480, b.y))
-        }))
-    };
-
-    io.emit("maps", maps);
-    socket.emit("published", id);
-  });
-
-  socket.on("disconnect", () => {
-    delete players[socket.id];
-    updateCounts();
+  ws.on('close', () => {
+    players.delete(id);
   });
 });
 
 setInterval(() => {
-  for (const game of [...games, ...Object.keys(maps)]) {
-    io.to(game).emit("players",
-      Object.values(players).filter(p => p.game === game)
-    );
-  }
-}, 50);
+  const rooms = new Map();
 
-server.listen(process.env.PORT || 3000, () => {
-  console.log("M20BLOX 2.0 ONLINE!");
-  console.log("Clerk authentication enabled");
-});
+  for (const { p } of players.values()) {
+    const key = p.mode + ':' + p.course;
+
+    if (!rooms.has(key)) {
+      rooms.set(key, []);
+    }
+
+    rooms.get(key).push(p);
+  }
+
+  for (const { ws, p } of players.values()) {
+    json(ws, {
+      type: 'state',
+      players: rooms.get(p.mode + ':' + p.course)
+    });
+  }
+}, 50).unref();
+
+setInterval(() => {
+  for (const ws of wss.clients) {
+    if (!ws.isAlive) {
+      ws.terminate();
+      continue;
+    }
+
+    ws.isAlive = false;
+    ws.ping();
+  }
+}, 30000).unref();
+
+server.listen(
+  process.env.PORT || 3000,
+  '0.0.0.0',
+  () => console.log('M20BLOX 3D SERVER ONLINE!')
+);
